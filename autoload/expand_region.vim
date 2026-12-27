@@ -270,7 +270,7 @@ endfunction
 
 " Computes the list of text object candidates to be used given the current
 " cursor position.
-function! s:compute_candidates(cursor_pos)
+function! s:compute_candidates(cursor_pos, selected)
   " Reset index into the candidates list
   let s:cur_index = -1
 
@@ -290,6 +290,18 @@ function! s:compute_candidates(cursor_pos)
 
   " Remove duplicates
   call s:remove_duplicate(s:candidates)
+
+  if !empty(a:selected)
+    " Keep the whole manual selection when starting a new expansion.
+    let selected = a:selected
+    call filter(s:candidates, 'v:val.length > selected.length'
+          \ . ' && s:is_cursor_inside(selected.start_pos, v:val)'
+          \ . ' && s:is_cursor_inside(selected.end_pos, v:val)')
+    if empty(s:candidates)
+      call setpos("'<", selected.start_pos)
+      call setpos("'>", selected.end_pos)
+    endif
+  endif
 endfunction
 
 " Perform the visual selection at the end. If the user wants to be left in
@@ -311,7 +323,8 @@ function! s:expand_region(mode, direction)
   let &selectmode=""
 
   if s:should_compute_candidates(a:mode)
-    call s:compute_candidates(getpos('.'))
+    let selected = a:mode ==# 'v' && a:direction ==# '+' ? s:get_visual_selection() : {}
+    call s:compute_candidates(getpos('.'), selected)
   else
     call setpos('.', s:saved_pos)
   endif
